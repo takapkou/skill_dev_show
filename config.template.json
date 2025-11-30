@@ -1,0 +1,30 @@
+{
+  "categories": {
+    "技術分野名1": {
+      "color": "#4CAF50",
+      "subcategories": [
+        "小分類1-1",
+        "小分類1-2",
+        "小分類1-3"
+      ]
+    },
+    "技術分野名2": {
+      "color": "#2196F3",
+      "subcategories": [
+        "小分類2-1",
+        "小分類2-2"
+      ]
+    },
+    "技術分野名3": {
+      "color": "#FF9800",
+      "subcategories": [
+        "小分類3-1"
+      ]
+    }
+  },
+  "settings": {
+    "version": "1.0",
+    "description": "技術分野の設定テンプレート",
+    "lastUpdated": "2025-11-30"
+  }
+}

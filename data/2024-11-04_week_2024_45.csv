@@ -1,0 +1,7 @@
+2024-11-04
+技術分野,小分類,作業時間(h),メモ
+Linuxアプリ,プロセス間通信,4.0,MSGキュー(msgget/msgsnd/msgrcv)、名前付きパイプ(mkfifo)
+Linuxアプリ,チップ間通信,3.5,I2Cスレーブ実装、デバイスツリー設定
+Linuxカーネル,デバイス設定,2.5,デバイスツリーバインディング、カーネルモジュールパラメータ
+Linuxアプリ,オーディオ処理,3.0,ALSA APIの基礎、PCMデバイスの設定
+Linux rootfs,initramfs,2.0,Busyboxビルド、init script作成

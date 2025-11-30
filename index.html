@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>技術別作業時間可視化ツール</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 技術別作業時間可視化ツール</h1>
+            <p class="subtitle">技術分野ごとの学習・開発時間を可視化</p>
+        </header>
+
+        <div class="controls">
+            <div class="file-input-wrapper">
+                <label for="folderInput" class="file-label">
+                    📁 データフォルダを選択
+                </label>
+                <input 
+                    type="file" 
+                    id="folderInput" 
+                    webkitdirectory 
+                    directory 
+                    multiple 
+                    accept=".csv"
+                    style="display: none;"
+                >
+            </div>
+            <button id="refreshBtn" class="btn-refresh">🔄 更新</button>
+            <div id="fileInfo" class="file-info"></div>
+        </div>
+
+        <div id="errorMessage" class="error-message"></div>
+
+        <main>
+            <section class="chart-section">
+                <div class="view-tabs">
+                    <button class="tab-btn active" data-view="cumulative">📊 累計</button>
+                    <button class="tab-btn" data-view="weekly">📅 週別</button>
+                    <button class="tab-btn" data-view="monthly">📆 月別</button>
+                </div>
+
+                <div id="cumulative-view" class="chart-view active">
+                    <h2>累計作業時間（時間）</h2>
+                    <div id="chartContainer" class="chart-container">
+                        <p class="placeholder">フォルダを選択してCSVファイルを読み込んでください</p>
+                    </div>
+                </div>
+
+                <div id="weekly-view" class="chart-view">
+                    <h2>週別作業時間</h2>
+                    <div id="weeklyChartContainer" class="time-series-container">
+                        <p class="placeholder">フォルダを選択してCSVファイルを読み込んでください</p>
+                    </div>
+                </div>
+
+                <div id="monthly-view" class="chart-view">
+                    <h2>月別作業時間</h2>
+                    <div id="monthlyChartContainer" class="time-series-container">
+                        <p class="placeholder">フォルダを選択してCSVファイルを読み込んでください</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="details-section">
+                <h2>詳細</h2>
+                <div id="detailsContainer" class="details-container">
+                    <p class="placeholder">データを読み込むと詳細が表示されます</p>
+                </div>
+            </section>
+
+            <section class="config-section">
+                <div class="section-header">
+                    <h2>⚙️ 設定情報</h2>
+                    <div class="config-header-buttons">
+                        <button id="addCategoryBtn" class="btn-add">➕ 技術分野追加</button>
+                        <button id="toggleConfigBtn" class="btn-toggle">表示</button>
+                    </div>
+                </div>
+                <div id="configDisplay" class="config-display" style="display: none;">
+                    <p class="placeholder">設定を読み込んでいます...</p>
+                </div>
+            </section>
+
+            <!-- 技術分野追加モーダル -->
+            <div id="addCategoryModal" class="modal">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3>➕ 技術分野を追加</h3>
+                        <span class="modal-close">&times;</span>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label>技術分野名</label>
+                            <input type="text" id="newCategoryName" placeholder="例: フロントエンド" />
+                        </div>
+                        <div class="form-group">
+                            <label>カラー</label>
+                            <input type="color" id="newCategoryColor" value="#4CAF50" />
+                        </div>
+                        <div class="form-group">
+                            <label>小分類（カンマ区切り）</label>
+                            <textarea id="newCategorySubcategories" placeholder="例: HTML/CSS, JavaScript, React"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button id="saveCategoryBtn" class="btn-primary">保存</button>
+                        <button id="cancelCategoryBtn" class="btn-secondary">キャンセル</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 小分類編集モーダル -->
+            <div id="editSubcategoriesModal" class="modal">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3 id="editModalTitle">✏️ 小分類を編集</h3>
+                        <span class="modal-close">&times;</span>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label>小分類（カンマ区切り）</label>
+                            <textarea id="editSubcategoriesText" rows="5"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button id="saveSubcategoriesBtn" class="btn-primary">保存</button>
+                        <button id="cancelEditBtn" class="btn-secondary">キャンセル</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>作成日: 2025-11-30</p>
+        </footer>
+    </div>
+
+    <!-- JavaScriptファイルの読み込み -->
+    <script src="js/configLoader.js"></script>
+    <script src="js/csvReader.js"></script>
+    <script src="js/dataProcessor.js"></script>
+    <script src="js/chartRenderer.js"></script>
+    <script src="js/timeSeriesProcessor.js"></script>
+    <script src="js/timeSeriesRenderer.js"></script>
+    <script>
+        // メインアプリケーション
+        const app = {
+            files: [],
+            data: null,
+            config: null,
+            csvData: null,
+            currentView: 'cumulative',
+            
+            async init() {
+                // 設定ファイルを読み込み
+                this.config = await ConfigLoader.loadConfig();
+                this.setupEventListeners();
+                this.displayConfig();
+            },
+            
+            setupEventListeners() {
+                const folderInput = document.getElementById('folderInput');
+                const refreshBtn = document.getElementById('refreshBtn');
+                const toggleConfigBtn = document.getElementById('toggleConfigBtn');
+                const addCategoryBtn = document.getElementById('addCategoryBtn');
+                
+                folderInput.addEventListener('change', (e) => this.handleFileSelect(e));
+                refreshBtn.addEventListener('click', () => this.refresh());
+                toggleConfigBtn.addEventListener('click', () => this.toggleConfigDisplay());
+                addCategoryBtn.addEventListener('click', () => this.openAddCategoryModal());
+                
+                // タブ切替
+                const tabBtns = document.querySelectorAll('.tab-btn');
+                tabBtns.forEach(btn => {
+                    btn.addEventListener('click', (e) => this.switchView(e.target.dataset.view));
+                });
+                
+                // モーダル関連
+                this.setupModalListeners();
+                
+                // ドラッグ&ドロップ対応
+                document.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                });
+                
+                document.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.handleFileDrop(e);
+                });
+            },
+            
+            switchView(viewName) {
+                this.currentView = viewName;
+                
+                // タブボタンの状態を更新
+                document.querySelectorAll('.tab-btn').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.view === viewName);
+                });
+                
+                // ビューの表示を切替
+                document.querySelectorAll('.chart-view').forEach(view => {
+                    view.classList.toggle('active', view.id === `${viewName}-view`);
+                });
+                
+                // データがあれば再描画
+                if (this.csvData) {
+                    this.renderCurrentView();
+                }
+            },
+            
+            renderCurrentView() {
+                if (!this.csvData || !this.config) return;
+                
+                switch (this.currentView) {
+                    case 'cumulative':
+                        // 累計表示（既存）
+                        this.data = DataProcessor.aggregate(this.csvData, this.config);
+                        ChartRenderer.render(this.data);
+                        break;
+                    case 'weekly':
+                        // 週別表示
+                        const weeklyData = TimeSeriesProcessor.aggregateByWeek(this.csvData, this.config);
+                        TimeSeriesRenderer.renderWeekly(weeklyData, this.config);
+                        break;
+                    case 'monthly':
+                        // 月別表示
+                        const monthlyData = TimeSeriesProcessor.aggregateByMonth(this.csvData, this.config);
+                        TimeSeriesRenderer.renderMonthly(monthlyData, this.config);
+                        break;
+                }
+            },
+            
+            async handleFileSelect(event) {
+                const files = Array.from(event.target.files).filter(f => f.name.endsWith('.csv'));
+                if (files.length === 0) {
+                    this.showError('CSVファイルが見つかりませんでした');
+                    return;
+                }
+                
+                this.files = files;
+                await this.loadAndDisplay();
+            },
+            
+            async handleFileDrop(event) {
+                const items = event.dataTransfer.items;
+                const files = [];
+                
+                for (let item of items) {
+                    if (item.kind === 'file') {
+                        const file = item.getAsFile();
+                        if (file && file.name.endsWith('.csv')) {
+                            files.push(file);
+                        }
+                    }
+                }
+                
+                if (files.length > 0) {
+                    this.files = files;
+                    await this.loadAndDisplay();
+                }
+            },
+            
+            async loadAndDisplay() {
+                try {
+                    this.clearError();
+                    this.showLoading();
+                    
+                    // 設定が読み込まれていない場合は読み込む
+                    if (!this.config) {
+                        this.config = await ConfigLoader.loadConfig();
+                    }
+                    
+                    // CSVファイル読み込み
+                    this.csvData = await CSVReader.readFiles(this.files);
+                    
+                    // 現在のビューに応じて描画
+                    this.renderCurrentView();
+                    
+                    // ファイル情報表示
+                    this.updateFileInfo();
+                    
+                } catch (error) {
+                    console.error('Error:', error);
+                    this.showError(`エラーが発生しました: ${error.message}`);
+                }
+            },
+            
+
+            
+            refresh() {
+                if (this.files.length > 0) {
+                    this.loadAndDisplay();
+                }
+            },
+            
+            updateFileInfo() {
+                const fileInfo = document.getElementById('fileInfo');
+                const weeks = this.files.length;
+                fileInfo.textContent = `読み込みファイル: ${weeks}週分 (${this.files.length}ファイル)`;
+            },
+            
+            showLoading() {
+                const chartContainer = document.getElementById('chartContainer');
+                chartContainer.innerHTML = '<p class="loading">読み込み中...</p>';
+            },
+            
+            showError(message) {
+                const errorDiv = document.getElementById('errorMessage');
+                errorDiv.textContent = message;
+                errorDiv.style.display = 'block';
+            },
+            
+            clearError() {
+                const errorDiv = document.getElementById('errorMessage');
+                errorDiv.textContent = '';
+                errorDiv.style.display = 'none';
+            },
+            
+            showSuccess(message) {
+                const errorDiv = document.getElementById('errorMessage');
+                errorDiv.textContent = message;
+                errorDiv.style.display = 'block';
+                errorDiv.style.background = '#d4edda';
+                errorDiv.style.color = '#155724';
+                errorDiv.style.borderColor = '#c3e6cb';
+                
+                // 3秒後に自動で消す
+                setTimeout(() => {
+                    this.clearError();
+                    errorDiv.style.background = '#f8d7da';
+                    errorDiv.style.color = '#721c24';
+                    errorDiv.style.borderColor = '#f5c6cb';
+                }, 3000);
+            },
+            
+            toggleConfigDisplay() {
+                const configDisplay = document.getElementById('configDisplay');
+                const toggleBtn = document.getElementById('toggleConfigBtn');
+                
+                if (configDisplay.style.display === 'none') {
+                    configDisplay.style.display = 'block';
+                    toggleBtn.textContent = '非表示';
+                } else {
+                    configDisplay.style.display = 'none';
+                    toggleBtn.textContent = '表示';
+                }
+            },
+            
+            displayConfig() {
+                const configDisplay = document.getElementById('configDisplay');
+                
+                if (!this.config) {
+                    configDisplay.innerHTML = '<p class="placeholder">設定が読み込まれていません</p>';
+                    return;
+                }
+                
+                // 設定情報をHTMLで構築
+                let html = '<div class="config-content">';
+                
+                // 技術分野一覧
+                html += '<div class="config-categories"><h3>📝 技術分野一覧</h3>';
+                
+                Object.entries(this.config).forEach(([categoryName, categoryData]) => {
+                    html += `
+                        <div class="config-category">
+                            <div class="config-category-header">
+                                <div class="config-category-color" style="background-color: ${categoryData.color}"></div>
+                                <div class="config-category-name">${categoryName}</div>
+                                <div class="config-category-count">${categoryData.subcategories.length}個</div>
+                                <div class="config-category-actions">
+                                    <button class="btn-icon" onclick="app.editCategory('${categoryName}')" title="編集">✏️</button>
+                                    <button class="btn-icon" onclick="app.deleteCategory('${categoryName}')" title="削除">🗑️</button>
+                                </div>
+                            </div>
+                            <div class="config-subcategories">
+                    `;
+                    
+                    categoryData.subcategories.forEach(sub => {
+                        html += `<span class="config-subcategory-tag">${sub}</span>`;
+                    });
+                    
+                    html += `
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                html += '</div></div>';
+                
+                configDisplay.innerHTML = html;
+            },
+            
+            setupModalListeners() {
+                // 技術分野追加モーダル
+                const addModal = document.getElementById('addCategoryModal');
+                const addCloseBtn = addModal.querySelector('.modal-close');
+                const saveCategoryBtn = document.getElementById('saveCategoryBtn');
+                const cancelCategoryBtn = document.getElementById('cancelCategoryBtn');
+                
+                addCloseBtn.addEventListener('click', () => this.closeModal('addCategoryModal'));
+                cancelCategoryBtn.addEventListener('click', () => this.closeModal('addCategoryModal'));
+                saveCategoryBtn.addEventListener('click', () => this.saveNewCategory());
+                
+                // 小分類編集モーダル
+                const editModal = document.getElementById('editSubcategoriesModal');
+                const editCloseBtn = editModal.querySelector('.modal-close');
+                const saveSubcategoriesBtn = document.getElementById('saveSubcategoriesBtn');
+                const cancelEditBtn = document.getElementById('cancelEditBtn');
+                
+                editCloseBtn.addEventListener('click', () => this.closeModal('editSubcategoriesModal'));
+                cancelEditBtn.addEventListener('click', () => this.closeModal('editSubcategoriesModal'));
+                saveSubcategoriesBtn.addEventListener('click', () => this.saveSubcategories());
+                
+                // モーダル外クリックで閉じる
+                window.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('modal')) {
+                        e.target.style.display = 'none';
+                    }
+                });
+            },
+            
+            openAddCategoryModal() {
+                document.getElementById('addCategoryModal').style.display = 'block';
+                document.getElementById('newCategoryName').value = '';
+                document.getElementById('newCategoryColor').value = '#4CAF50';
+                document.getElementById('newCategorySubcategories').value = '';
+            },
+            
+            closeModal(modalId) {
+                document.getElementById(modalId).style.display = 'none';
+            },
+            
+            saveNewCategory() {
+                const name = document.getElementById('newCategoryName').value.trim();
+                const color = document.getElementById('newCategoryColor').value;
+                const subcategoriesText = document.getElementById('newCategorySubcategories').value;
+                
+                if (!name) {
+                    alert('技術分野名を入力してください');
+                    return;
+                }
+                
+                if (!subcategoriesText.trim()) {
+                    alert('小分類を入力してください');
+                    return;
+                }
+                
+                // カンマ区切りを配列に変換
+                const subcategories = subcategoriesText.split(',').map(s => s.trim()).filter(s => s);
+                
+                if (subcategories.length === 0) {
+                    alert('小分類を1つ以上入力してください');
+                    return;
+                }
+                
+                // 設定に追加
+                this.config[name] = {
+                    color: color,
+                    subcategories: subcategories
+                };
+                
+                // ConfigLoaderの設定も更新
+                ConfigLoader.config = this.config;
+                
+                // 表示を更新
+                this.displayConfig();
+                this.closeModal('addCategoryModal');
+                this.showSuccess(`技術分野 "${name}" を追加しました`);
+                
+                // データが既にある場合は再描画
+                if (this.files.length > 0) {
+                    this.loadAndDisplay();
+                }
+            },
+            
+            editCategory(categoryName) {
+                this.editingCategory = categoryName;
+                const category = this.config[categoryName];
+                
+                document.getElementById('editModalTitle').textContent = `✏️ ${categoryName} の小分類を編集`;
+                document.getElementById('editSubcategoriesText').value = category.subcategories.join(', ');
+                document.getElementById('editSubcategoriesModal').style.display = 'block';
+            },
+            
+            saveSubcategories() {
+                const subcategoriesText = document.getElementById('editSubcategoriesText').value;
+                const subcategories = subcategoriesText.split(',').map(s => s.trim()).filter(s => s);
+                
+                if (subcategories.length === 0) {
+                    alert('小分類を1つ以上入力してください');
+                    return;
+                }
+                
+                // 設定を更新
+                this.config[this.editingCategory].subcategories = subcategories;
+                ConfigLoader.config = this.config;
+                
+                // 表示を更新
+                this.displayConfig();
+                this.closeModal('editSubcategoriesModal');
+                this.showSuccess(`"${this.editingCategory}" の小分類を更新しました`);
+                
+                // データが既にある場合は再描画
+                if (this.files.length > 0) {
+                    this.loadAndDisplay();
+                }
+            },
+            
+            deleteCategory(categoryName) {
+                if (!confirm(`技術分野 "${categoryName}" を削除しますか？`)) {
+                    return;
+                }
+                
+                delete this.config[categoryName];
+                ConfigLoader.config = this.config;
+                
+                this.displayConfig();
+                this.showSuccess(`技術分野 "${categoryName}" を削除しました`);
+                
+                // データが既にある場合は再描画
+                if (this.files.length > 0) {
+                    this.loadAndDisplay();
+                }
+            }
+        };
+        
+        // アプリケーション起動
+        document.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+    </script>
+</body>
+</html>

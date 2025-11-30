@@ -1,0 +1,7 @@
+2024-10-28
+技術分野,小分類,作業時間(h),メモ
+Linuxアプリ,プロセス間通信,5.5,共有メモリ(shmget/shmat)、セマフォ(semget/semop)の実装と動作確認
+Linuxカーネル,デバイス制御,3.0,GPIO制御、platform_driverの基本構造理解
+Linuxアプリ,チップ間通信,2.5,SPIマスター設定、/dev/spidevインターフェース
+Linux uboot,起動設定,1.5,環境変数設定、ブートシーケンス調査
+RTOS DSPソフト,ビルド,4.0,クロスコンパイラ設定、Makefileの作成
